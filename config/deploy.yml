@@ -1,0 +1,28 @@
+service: esp-logger-server
+
+image: tabet/esp-logger-server
+
+ssh:
+  user: root
+
+registry:
+  server: "localhost:5555"
+
+builder:
+  arch: amd64
+  dockerfile: Dockerfile.prod
+  context: .
+  cache:
+    type: registry
+
+accessories:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    host: mh
+    port: "1883:1883"   # MQTT
+    volumes:
+      - ./config/mosquitto/config:/mosquitto/config
+      - ./config/mosquitto/data:/mosquitto/data
+      - ./config/mosquitto/log:/mosquitto/log
+    proxy:
+      host: mqtt.tabet.tech
