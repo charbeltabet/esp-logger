@@ -19,10 +19,13 @@ accessories:
   mosquitto:
     image: eclipse-mosquitto:2
     host: mh
-    port: "1883:1883"   # MQTT
+    options:
+      publish:
+        - "1883:1883" # MQTT port
+        - "9001:9001" # WebSocket port
     volumes:
-      - ./config/mosquitto/config:/mosquitto/config
-      - ./config/mosquitto/data:/mosquitto/data
-      - ./config/mosquitto/log:/mosquitto/log
-    proxy:
-      host: mqtt.tabet.tech
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-log:/mosquitto/log
+    files:
+      - mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto/config/password.txt:/mosquitto/config/password.txt
