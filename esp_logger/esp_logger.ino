@@ -65,13 +65,20 @@ void start_setup_ap() {
 void start_wifi_connection() {
     WiFi.mode(WIFI_AP_STA);
     WiFi.begin(get_ssid().c_str(), get_password().c_str());
-    while (WiFi.status() != WL_CONNECTED) {
+    
+    Serial.print("Connecting to WiFi");
+    unsigned long startAttemptTime = millis();
+    // Try to connect for 15 seconds
+    while (WiFi.status() != WL_CONNECTED && millis() - startAttemptTime < 15000) {
         delay(500);
         Serial.print(".");
     }
-    Serial.println("\nWiFi connected");
-    Serial.print("WiFi IP: ");
-    Serial.println(WiFi.localIP());
+
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("\nWiFi connected");
+    } else {
+        Serial.println("\nWiFi failed to connect. Standing by in AP mode.");
+    }
 }
 
 const char* get_wifi_status_string() {
@@ -248,7 +255,7 @@ void reconnect_mqtt() {
     
     Serial.print("Connecting to MQTT...");
     
-    if (mqttClient.connect("esp32_client", get_mqtt_username().c_str(), get_mqtt_password().c_str())) {
+    if (mqttClient.connect(WiFi.macAddress().c_str(), get_mqtt_username().c_str(), get_mqtt_password().c_str())) {
         Serial.println("connected");
     } else {
         int state = mqttClient.state();
@@ -276,13 +283,19 @@ void log_data(const char* topic, float (*getValue)(), int frequency) {
         return;
     }
     
+    float value = getValue();
+    if (isnan(value)) {
+        Serial.printf("Skipping %s: sensor read failed\n", topic);
+        return;
+    }
+    
     if (!mqttClient.connected()) {
         reconnect_mqtt();
-        if (!mqttClient.connected()) return;  // Skip if still not connected
+        if (!mqttClient.connected()) return;
     }
     
     char payload[10];
-    snprintf(payload, sizeof(payload), "%.2f", getValue());
+    snprintf(payload, sizeof(payload), "%.2f", value);
     
     Serial.printf("Publishing to topic: %s | Payload: %s\n", topic, payload);
 
