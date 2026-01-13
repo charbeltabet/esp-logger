@@ -76,6 +76,8 @@ void start_wifi_connection() {
 
     if (WiFi.status() == WL_CONNECTED) {
         Serial.println("\nWiFi connected");
+        Serial.print("WiFi IP: ");
+        Serial.println(WiFi.localIP());
     } else {
         Serial.println("\nWiFi failed to connect. Standing by in AP mode.");
     }
@@ -125,6 +127,10 @@ const char* get_mqtt_status_string() {
 
 // Logging data
 std::map<String, unsigned long> lastLogTimes;
+
+// MQTT connection failure tracking
+int mqttFailureCount = 0;
+const int MAX_MQTT_FAILURES = 5;
 
 void handle_root() {
     char html[3072];
@@ -251,16 +257,20 @@ void start_server() {
 }
 
 void reconnect_mqtt() {
-    if (mqttClient.connected()) return;
-    
+    if (mqttClient.connected()) {
+        mqttFailureCount = 0;  // Reset counter on successful connection
+        return;
+    }
+
     Serial.print("Connecting to MQTT...");
-    
+
     if (mqttClient.connect(WiFi.macAddress().c_str(), get_mqtt_username().c_str(), get_mqtt_password().c_str())) {
         Serial.println("connected");
+        mqttFailureCount = 0;  // Reset counter on successful connection
     } else {
         int state = mqttClient.state();
         Serial.printf("failed, rc=%d ", state);
-        
+
         switch (state) {
             case -4: Serial.println("(MQTT_CONNECTION_TIMEOUT)"); break;
             case -3: Serial.println("(MQTT_CONNECTION_LOST)"); break;
@@ -272,6 +282,15 @@ void reconnect_mqtt() {
             case  4: Serial.println("(MQTT_CONNECT_BAD_CREDENTIALS)"); break;
             case  5: Serial.println("(MQTT_CONNECT_UNAUTHORIZED)"); break;
             default: Serial.println("(UNKNOWN)"); break;
+        }
+
+        mqttFailureCount++;
+        Serial.printf("MQTT failure count: %d/%d\n", mqttFailureCount, MAX_MQTT_FAILURES);
+
+        if (mqttFailureCount >= MAX_MQTT_FAILURES) {
+            Serial.println("Max MQTT failures reached. Restarting ESP32...");
+            delay(1000);
+            ESP.restart();
         }
     }
 }
